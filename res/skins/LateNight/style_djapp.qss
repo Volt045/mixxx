@@ -3279,3 +3279,23 @@ WSearchLineEdit::indicator:unchecked:selected {
 #DeckMini1, #DeckMini2, #DeckMini3, #DeckMini4 {
   border-image: url(skins:LateNight/djapp/deck_art_wide.jpg) 0 0 0 0 stretch stretch;
 }
+
+/************** DJ App: discos (spinny) maiores, estilo jog do VirtualDJ ******
+  O disco usa as imagens de djapp/style/:
+    spinny_bg.svg               prato fixo com brilho roxo
+    spinny_indicator.svg        vinil com a caveira no selo (gira com a música)
+    spinny_indicator_ghost.svg  marca que aparece durante o scratch
+  Arraste o disco com o mouse para fazer scratch.
+******************************************************************************/
+#SpinnyCoverContainer_Big {
+  min-width: 160px;
+  max-width: 160px;
+  min-height: 160px;
+  max-height: 160px;
+}
+#SpinnyCoverContainer_BigCompact {
+  min-width: 140px;
+  max-width: 140px;
+  min-height: 140px;
+  max-height: 140px;
+}

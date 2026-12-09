@@ -52,7 +52,7 @@
       <attribute persist="true" config_key="[Skin],show_beatjump_controls">1</attribute>
       <attribute persist="true" config_key="[Skin],show_spinnies">1</attribute>
       <attribute persist="true" config_key="[Skin],show_coverart">1</attribute>
-      <attribute persist="true" config_key="[Skin],select_big_spinny_or_cover">0</attribute>
+      <attribute persist="true" config_key="[Skin],select_big_spinny_or_cover">1</attribute><!-- DJ App: disco grande ligado por padrão -->
       <!-- ToDo: deck-independent vinyl controls? -->
       <attribute persist="true" config_key="[Skin],show_vinylcontrol">0</attribute>
       <!-- Deck variant that is shown as soon as the mixer is hidden.
@@ -310,7 +310,7 @@
       <SetVariable name="BtnScheme">palemoon</SetVariable>
       <SetVariable name="KnobScheme">palemoon</SetVariable>
       <SetVariable name="SliderScheme">palemoon</SetVariable>
-      <SetVariable name="StyleScheme">palemoon</SetVariable>
+      <SetVariable name="StyleScheme">djapp</SetVariable><!-- DJ App: vinil com a caveira (djapp/style) -->
 
       <!-- Waveform & Overview colors -->
       <!-- This is a hack to have a grey background in empty decks.
