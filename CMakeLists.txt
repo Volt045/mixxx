@@ -1040,6 +1040,10 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/library/trackset/crate/cratetablemodel.cpp
   src/library/trackset/playlistfeature.cpp
   src/library/trackset/setlogfeature.cpp
+  src/library/spotify/dlgspotify.cpp
+  src/library/spotify/spotifyclient.cpp
+  src/library/spotify/spotifyfeature.cpp
+  src/library/spotify/spotifymatcher.cpp
   src/library/trackset/tracksettablemodel.cpp
   src/library/traktor/traktorfeature.cpp
   src/library/treeitem.cpp
