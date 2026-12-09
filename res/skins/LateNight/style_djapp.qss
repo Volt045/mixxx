@@ -3263,3 +3263,19 @@ WSearchLineEdit::indicator:unchecked:selected {
 }
 /************** common styles for WEffectSelector ******************************
 *************** QSpinBox, QMenu, QToolTip *************************************/
+
+/************** DJ App: arte dos decks ****************************************
+  Fundo dos decks com a arte da caveira (escurecida para manter os textos
+  legíveis). Para trocar a arte, substitua os arquivos em
+  res/skins/LateNight/djapp/ mantendo os nomes:
+    deck_art.jpg       deck completo (proporção ~3:1)
+    deck_art_wide.jpg  decks compacto e mini (proporção ~6:1)
+  border-image estica a imagem para o tamanho do deck.
+******************************************************************************/
+#Deck1, #Deck2, #Deck3, #Deck4 {
+  border-image: url(skins:LateNight/djapp/deck_art.jpg) 0 0 0 0 stretch stretch;
+}
+#DeckCompact1, #DeckCompact2, #DeckCompact3, #DeckCompact4,
+#DeckMini1, #DeckMini2, #DeckMini3, #DeckMini4 {
+  border-image: url(skins:LateNight/djapp/deck_art_wide.jpg) 0 0 0 0 stretch stretch;
+}
