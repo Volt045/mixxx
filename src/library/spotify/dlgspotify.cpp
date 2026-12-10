@@ -88,11 +88,43 @@ DlgSpotify::DlgSpotify(WLibrary* pParent,
           m_pConfig(pConfig),
           m_pLibrary(pLibrary),
           m_pClient(pClient) {
+    // Tema escuro próprio: a tela não recebe os estilos de tabela da skin,
+    // e sem isso o texto fica preto no fundo preto e a tabela fica branca.
+    setObjectName(QStringLiteral("DlgSpotify"));
+    setAttribute(Qt::WA_StyledBackground, true);
+    setStyleSheet(QStringLiteral(
+            "#DlgSpotify { background-color: #0f0f12; }"
+            "#DlgSpotify QLabel { color: #d8d4e0; background: transparent; }"
+            "#DlgSpotify QLabel#SpotifyTitle { color: #c890ff; }"
+            "#DlgSpotify QLabel#SpotifyStatus { color: #f0c060; }"
+            "#DlgSpotify QPushButton { color: #e8e4f0; background-color: #23202b;"
+            "  border: 1px solid #4a3a66; border-radius: 3px; padding: 3px 9px; }"
+            "#DlgSpotify QPushButton:hover { background-color: #33284a; border-color: #8a5cd6; }"
+            "#DlgSpotify QPushButton:disabled { color: #6a6675; border-color: #2e2a36; }"
+            "#DlgSpotify QComboBox { color: #e8e4f0; background-color: #23202b;"
+            "  border: 1px solid #4a3a66; border-radius: 3px; padding: 2px 6px; }"
+            "#DlgSpotify QComboBox QAbstractItemView { color: #e8e4f0; background-color: #1a1820;"
+            "  selection-background-color: #5a3a8a; }"
+            "#DlgSpotify QTableWidget { color: #d8d4e0; background-color: #141318;"
+            "  alternate-background-color: #1a1820; gridline-color: #24212b;"
+            "  selection-background-color: #3a2a55; selection-color: #ffffff; border: none; }"
+            "#DlgSpotify QHeaderView::section { color: #a9a4b5; background-color: #1d1b23;"
+            "  border: none; border-right: 1px solid #2b2833; padding: 4px; }"
+            "#DlgSpotify QTableWidget QWidget { background: transparent; }"
+            "QDialog { background-color: #17151c; color: #e8e4f0; }"
+            "QDialog QLabel { color: #e8e4f0; }"
+            "QDialog QLineEdit { color: #ffffff; background-color: #23202b;"
+            "  border: 1px solid #4a3a66; padding: 4px; min-width: 320px; }"
+            "QDialog QListWidget { color: #e8e4f0; background-color: #141318; }"
+            "QDialog QPushButton { color: #e8e4f0; background-color: #23202b;"
+            "  border: 1px solid #4a3a66; padding: 4px 12px; }"));
+
     auto* pLayout = new QVBoxLayout(this);
     pLayout->setContentsMargins(6, 6, 6, 6);
 
     auto* pHeader = new QHBoxLayout();
     m_pTitle = new QLabel(tr("Spotify — curadoria"), this);
+    m_pTitle->setObjectName(QStringLiteral("SpotifyTitle"));
     QFont titleFont = m_pTitle->font();
     titleFont.setBold(true);
     titleFont.setPointSizeF(titleFont.pointSizeF() * 1.2);
@@ -138,6 +170,7 @@ DlgSpotify::DlgSpotify(WLibrary* pParent,
     pLayout->addLayout(pHeader);
 
     m_pStatus = new QLabel(this);
+    m_pStatus->setObjectName(QStringLiteral("SpotifyStatus"));
     m_pStatus->setWordWrap(true);
     pLayout->addWidget(m_pStatus);
 
@@ -149,6 +182,7 @@ DlgSpotify::DlgSpotify(WLibrary* pParent,
             tr("Status"),
             tr("Ações")});
     m_pTable->verticalHeader()->setVisible(false);
+    m_pTable->setAlternatingRowColors(true);
     m_pTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_pTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_pTable->horizontalHeader()->setSectionResizeMode(kColTitle, QHeaderView::Stretch);
