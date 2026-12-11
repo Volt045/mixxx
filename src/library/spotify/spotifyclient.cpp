@@ -21,7 +21,9 @@ const QString kConfigGroup = QStringLiteral("[DJAppSpotify]");
 const QString kApiBase = QStringLiteral("https://api.spotify.com/v1");
 const QString kAuthUrl = QStringLiteral("https://accounts.spotify.com/authorize");
 const QString kTokenUrl = QStringLiteral("https://accounts.spotify.com/api/token");
-const QString kScopes = QStringLiteral("playlist-read-private playlist-read-collaborative");
+const QString kScopes = QStringLiteral(
+        "playlist-read-private playlist-read-collaborative "
+        "user-read-playback-state user-modify-playback-state");
 constexpr quint16 kRedirectPort = 8888;
 
 QString base64Url(const QByteArray& data) {
@@ -89,7 +91,12 @@ bool SpotifyClient::isConnected() const {
     return !configValue(QStringLiteral("RefreshToken")).isEmpty();
 }
 
+bool SpotifyClient::hasPlaybackScope() const {
+    return configValue(QStringLiteral("Scope")).contains(QStringLiteral("user-modify-playback-state"));
+}
+
 void SpotifyClient::logout() {
+    setConfigValue(QStringLiteral("Scope"), QString());
     setConfigValue(QStringLiteral("AccessToken"), QString());
     setConfigValue(QStringLiteral("RefreshToken"), QString());
     setConfigValue(QStringLiteral("ExpiresAt"), QString());
@@ -231,6 +238,10 @@ void SpotifyClient::requestToken(const QList<QPair<QString, QString>>& params,
         const QString refresh = json.value(QStringLiteral("refresh_token")).toString();
         if (!refresh.isEmpty()) {
             setConfigValue(QStringLiteral("RefreshToken"), refresh);
+        }
+        const QString scope = json.value(QStringLiteral("scope")).toString();
+        if (!scope.isEmpty()) {
+            setConfigValue(QStringLiteral("Scope"), scope);
         }
         const qint64 expiresIn = json.value(QStringLiteral("expires_in")).toInt(3600);
         setConfigValue(QStringLiteral("ExpiresAt"),
@@ -391,6 +402,130 @@ void SpotifyClient::fetchTracksPage(const QString& playlistId,
             fetchTracksPage(playlistId, next, position, acc);
         } else {
             emit tracksReady(playlistId, acc);
+        }
+    });
+}
+
+// ---------- player (Spotify Connect) ----------
+
+void SpotifyClient::sendApi(const QByteArray& verb,
+        const QString& path,
+        const QByteArray& body,
+        StatusCallback done,
+        int attempt) {
+    withToken([this, verb, path, body, done, attempt]() {
+        QNetworkRequest request(QUrl(kApiBase + path));
+        request.setRawHeader("Authorization",
+                "Bearer " + configValue(QStringLiteral("AccessToken")).toUtf8());
+        if (!body.isEmpty()) {
+            request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+        }
+        QNetworkReply* pReply = m_network.sendCustomRequest(request, verb, body);
+        connect(pReply, &QNetworkReply::finished, this, [this, pReply, verb, path, body, done, attempt]() {
+            pReply->deleteLater();
+            const int status = pReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const QJsonObject json = QJsonDocument::fromJson(pReply->readAll()).object();
+            if (status == 401 && attempt == 0) {
+                setConfigValue(QStringLiteral("ExpiresAt"), QStringLiteral("0"));
+                sendApi(verb, path, body, done, 1);
+                return;
+            }
+            done(status, json);
+        });
+    });
+}
+
+namespace {
+QString apiErrorMessage(const QJsonObject& json, int status) {
+    QString msg = json.value(QStringLiteral("error")).toObject()
+                          .value(QStringLiteral("message"))
+                          .toString();
+    if (msg.isEmpty()) {
+        msg = QStringLiteral("HTTP %1").arg(status);
+    }
+    return msg;
+}
+} // namespace
+
+void SpotifyClient::playTrack(const QString& trackId, const QString& webUrl) {
+    if (trackId.isEmpty()) {
+        emit playbackFallback(webUrl, tr("Esta faixa não tem ID no Spotify."));
+        return;
+    }
+    if (!hasPlaybackScope()) {
+        emit playbackFallback(webUrl,
+                tr("Para tocar pelo app do Spotify, clique em \"Reconectar Spotify\" "
+                   "e aceite a nova permissão (controle do player). Abrindo no player do DJ App."));
+        return;
+    }
+    sendApi("GET", QStringLiteral("/me/player/devices"), {},
+            [this, trackId, webUrl](int status, const QJsonObject& json) {
+                if (status < 200 || status >= 300) {
+                    emit playbackFallback(webUrl,
+                            tr("Spotify: %1. Abrindo no player do DJ App.")
+                                    .arg(apiErrorMessage(json, status)));
+                    return;
+                }
+                QJsonObject chosen;
+                const QJsonArray devices = json.value(QStringLiteral("devices")).toArray();
+                for (const QJsonValue& v : devices) {
+                    const QJsonObject d = v.toObject();
+                    if (d.value(QStringLiteral("is_restricted")).toBool()) {
+                        continue;
+                    }
+                    if (d.value(QStringLiteral("is_active")).toBool()) {
+                        chosen = d;
+                        break;
+                    }
+                    if (chosen.isEmpty() ||
+                            (d.value(QStringLiteral("type")).toString() == QStringLiteral("Computer") &&
+                                    chosen.value(QStringLiteral("type")).toString() !=
+                                            QStringLiteral("Computer"))) {
+                        chosen = d;
+                    }
+                }
+                if (chosen.isEmpty()) {
+                    emit playbackFallback(webUrl,
+                            tr("Nenhum app do Spotify aberto foi encontrado. "
+                               "Abrindo no player do DJ App."));
+                    return;
+                }
+                const QString deviceId = chosen.value(QStringLiteral("id")).toString();
+                const QString deviceName = chosen.value(QStringLiteral("name")).toString();
+                QJsonObject body;
+                body.insert(QStringLiteral("uris"),
+                        QJsonArray{QString(QStringLiteral("spotify:track:") + trackId)});
+                sendApi("PUT",
+                        QStringLiteral("/me/player/play?device_id=") +
+                                QString::fromLatin1(QUrl::toPercentEncoding(deviceId)),
+                        QJsonDocument(body).toJson(QJsonDocument::Compact),
+                        [this, webUrl, deviceName](int status, const QJsonObject& json) {
+                            if (status >= 200 && status < 300) {
+                                emit playbackMessage(tr("Tocando no Spotify (%1).").arg(deviceName));
+                            } else if (status == 403) {
+                                emit playbackFallback(webUrl,
+                                        tr("O Spotify só deixa controlar o player com conta "
+                                           "Premium (%1). Abrindo no player do DJ App.")
+                                                .arg(apiErrorMessage(json, status)));
+                            } else {
+                                emit playbackFallback(webUrl,
+                                        tr("Spotify: %1. Abrindo no player do DJ App.")
+                                                .arg(apiErrorMessage(json, status)));
+                            }
+                        });
+            });
+}
+
+void SpotifyClient::pausePlayback() {
+    if (!hasPlaybackScope()) {
+        emit playbackMessage(tr("Clique em \"Reconectar Spotify\" para liberar o controle do player."));
+        return;
+    }
+    sendApi("PUT", QStringLiteral("/me/player/pause"), {}, [this](int status, const QJsonObject& json) {
+        if (status >= 200 && status < 300) {
+            emit playbackMessage(tr("Spotify pausado."));
+        } else {
+            emit playbackMessage(tr("Spotify: %1").arg(apiErrorMessage(json, status)));
         }
     });
 }

@@ -58,6 +58,10 @@ class DlgSpotify : public QWidget, public virtual LibraryView {
     void rematch();
     void render();
     void previewYoutube(const SpotifyTrack& track);
+    void playOnSpotify(const SpotifyTrack& track);
+    // Player embutido: janela compacta (Edge em modo app, perfil próprio do DJ App)
+    // com a página oficial do YouTube/Spotify. Sem Edge, abre no navegador padrão.
+    void openPlayerWindow(const QUrl& url);
     void openStore(const QString& urlPrefix, const SpotifyTrack& track);
     void loadToDeck(TrackId id, int deck);
     static QString searchQuery(const SpotifyTrack& track);

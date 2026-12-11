@@ -12,7 +12,8 @@
 
 #include "preferences/usersettings.h"
 
-// Curadoria DJ App: cliente da Web API do Spotify (somente leitura de playlists).
+// Curadoria DJ App: cliente da Web API do Spotify (playlists + controle do player
+// do Spotify via Spotify Connect; o áudio sai do app do Spotify, nada é baixado).
 // Login OAuth com PKCE (sem client secret), retorno em http://127.0.0.1:8888/callback.
 // Usa os endpoints atuais (GET /playlists/{id}/items, mudança de fev/2026).
 
@@ -51,12 +52,19 @@ class SpotifyClient : public QObject {
     void logout();
     void fetchPlaylists();
     void fetchTracks(const QString& playlistId);
+    bool hasPlaybackScope() const;
+    // Toca a faixa no app do Spotify aberto (Spotify Connect, exige Premium).
+    // Sem app aberto/sem permissão, emite playbackFallback com o link da faixa.
+    void playTrack(const QString& trackId, const QString& webUrl);
+    void pausePlayback();
 
   signals:
     void loginFinished(bool ok, const QString& message);
     void playlistsReady(const QList<SpotifyPlaylist>& playlists);
     void tracksReady(const QString& playlistId, const QList<SpotifyTrack>& tracks);
     void errorOccurred(const QString& message);
+    void playbackMessage(const QString& message);
+    void playbackFallback(const QString& webUrl, const QString& message);
 
   private slots:
     void slotNewConnection();
@@ -69,6 +77,12 @@ class SpotifyClient : public QObject {
             std::function<void(bool)> done);
     void withToken(std::function<void()> then);
     void getJson(const QString& pathOrUrl, JsonCallback onOk, int attempt = 0);
+    using StatusCallback = std::function<void(int status, const QJsonObject& json)>;
+    void sendApi(const QByteArray& verb,
+            const QString& path,
+            const QByteArray& body,
+            StatusCallback done,
+            int attempt = 0);
     void stopServer();
 
     void fetchPlaylistsPage(const QString& url, QList<SpotifyPlaylist> acc);

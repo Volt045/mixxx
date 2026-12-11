@@ -1,6 +1,9 @@
 #include "library/spotify/dlgspotify.h"
 
 #include <QDesktopServices>
+#include <QDir>
+#include <QFileInfo>
+#include <QProcess>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFile>
@@ -158,12 +161,17 @@ DlgSpotify::DlgSpotify(WLibrary* pParent,
     auto* pReload = new QPushButton(tr("Atualizar playlists"), this);
     connect(pReload, &QPushButton::clicked, this, &DlgSpotify::reloadPlaylistsRequested);
 
+    auto* pPause = new QPushButton(tr("Pausar Spotify"), this);
+    pPause->setToolTip(tr("Pausa o app do Spotify que está tocando"));
+    connect(pPause, &QPushButton::clicked, this, [this]() { m_pClient->pausePlayback(); });
+
     auto* pConfigure = new QPushButton(tr("Configurar"), this);
     connect(pConfigure, &QPushButton::clicked, this, &DlgSpotify::slotConfigure);
 
     pHeader->addWidget(m_pFilter);
     pHeader->addWidget(m_pCreatePlaylist);
     pHeader->addWidget(m_pExport);
+    pHeader->addWidget(pPause);
     pHeader->addWidget(pReload);
     pHeader->addWidget(m_pConnect);
     pHeader->addWidget(pConfigure);
@@ -204,10 +212,21 @@ DlgSpotify::DlgSpotify(WLibrary* pParent,
     });
     pLayout->addWidget(m_pTable, 1);
 
+    connect(m_pClient, &SpotifyClient::playbackMessage, this, &DlgSpotify::showMessage);
+    connect(m_pClient,
+            &SpotifyClient::playbackFallback,
+            this,
+            [this](const QString& webUrl, const QString& message) {
+                showMessage(message);
+                if (!webUrl.isEmpty()) {
+                    openPlayerWindow(QUrl(webUrl));
+                }
+            });
+
     updateHeader();
-    showMessage(tr("Escolha uma playlist do Spotify na barra lateral. Músicas que você já tem "
-                   "podem ir direto para os decks; as que faltam têm prévia no YouTube e "
-                   "links de compra."));
+    showMessage(tr("Escolha uma playlist do Spotify na barra lateral (clique na setinha ao lado "
+                   "de \"Spotify\"). Músicas que você já tem vão direto para os decks; "
+                   "\"▶ Spotify\" e \"▶ YouTube\" tocam a música no player, fora dos decks."));
 }
 
 void DlgSpotify::updateHeader() {
@@ -363,10 +382,17 @@ void DlgSpotify::render() {
             pActionsLayout->addWidget(pDeck1);
             pActionsLayout->addWidget(pDeck2);
         }
+        if (!track.id.isEmpty()) {
+            auto* pSpotify = smallButton(tr("▶ Spotify"), pActions);
+            pSpotify->setToolTip(tr("Toca no app do Spotify (fora dos decks)"));
+            connect(pSpotify, &QPushButton::clicked, this, [this, track]() { playOnSpotify(track); });
+            pActionsLayout->addWidget(pSpotify);
+        }
+        auto* pYoutube = smallButton(tr("▶ YouTube"), pActions);
+        pYoutube->setToolTip(tr("Toca o vídeo no player do DJ App (fora dos decks)"));
+        connect(pYoutube, &QPushButton::clicked, this, [this, track]() { previewYoutube(track); });
+        pActionsLayout->addWidget(pYoutube);
         if (status != SpotifyMatcher::Status::Ok) {
-            auto* pYoutube = smallButton(tr("YouTube"), pActions);
-            connect(pYoutube, &QPushButton::clicked, this, [this, track]() { previewYoutube(track); });
-            pActionsLayout->addWidget(pYoutube);
             const QList<QPair<QString, QString>> stores = {
                     {tr("Beatport"), QStringLiteral("https://www.beatport.com/search?q=")},
                     {tr("Bandcamp"), QStringLiteral("https://bandcamp.com/search?q=")},
@@ -405,14 +431,50 @@ void DlgSpotify::loadToDeck(TrackId id, int deck) {
     emit loadTrackToPlayer(pTrack, QStringLiteral("[Channel%1]").arg(deck));
 }
 
-// Prévia no YouTube: só busca e linka o vídeo para conferência (nada é baixado).
+void DlgSpotify::openPlayerWindow(const QUrl& url) {
+#ifdef Q_OS_WIN
+    const QStringList candidates = {
+            qEnvironmentVariable("ProgramFiles(x86)") +
+                    QStringLiteral("/Microsoft/Edge/Application/msedge.exe"),
+            qEnvironmentVariable("ProgramFiles") +
+                    QStringLiteral("/Microsoft/Edge/Application/msedge.exe"),
+            qEnvironmentVariable("LOCALAPPDATA") +
+                    QStringLiteral("/Microsoft/Edge/Application/msedge.exe"),
+    };
+    const QString profile = QDir(m_pConfig->getSettingsPath())
+                                    .filePath(QStringLiteral("djapp-player"));
+    for (const QString& exe : candidates) {
+        if (!QFileInfo::exists(exe)) {
+            continue;
+        }
+        const QStringList args = {
+                QStringLiteral("--app=") + url.toString(QUrl::FullyEncoded),
+                QStringLiteral("--window-size=640,420"),
+                QStringLiteral("--user-data-dir=") + QDir::toNativeSeparators(profile),
+                QStringLiteral("--no-first-run"),
+                QStringLiteral("--autoplay-policy=no-user-gesture-required"),
+        };
+        if (QProcess::startDetached(exe, args)) {
+            return;
+        }
+    }
+#endif
+    QDesktopServices::openUrl(url);
+}
+
+void DlgSpotify::playOnSpotify(const SpotifyTrack& track) {
+    showMessage(tr("Mandando \"%1\" para o Spotify...").arg(track.name));
+    m_pClient->playTrack(track.id, track.url);
+}
+
+// YouTube: toca o vídeo oficial no player do DJ App (página do YouTube, nada é baixado).
 void DlgSpotify::previewYoutube(const SpotifyTrack& track) {
     const QString query = searchQuery(track);
     const QUrl searchUrl(QStringLiteral("https://www.youtube.com/results?search_query=") +
             QString::fromLatin1(QUrl::toPercentEncoding(query)));
     const QString key = m_pClient->youtubeApiKey();
     if (key.isEmpty()) {
-        QDesktopServices::openUrl(searchUrl);
+        openPlayerWindow(searchUrl);
         return;
     }
     QUrlQuery params;
@@ -434,14 +496,14 @@ void DlgSpotify::previewYoutube(const SpotifyTrack& track) {
                                         .value(QStringLiteral("message"))
                                         .toString();
             showMessage(tr("YouTube: %1").arg(msg.isEmpty() ? pReply->errorString() : msg));
-            QDesktopServices::openUrl(searchUrl);
+            openPlayerWindow(searchUrl);
             return;
         }
         QDialog dialog(this);
         dialog.setWindowTitle(tr("Prévia: %1").arg(title));
         dialog.resize(560, 260);
         auto* pLayout = new QVBoxLayout(&dialog);
-        pLayout->addWidget(new QLabel(tr("Clique em um vídeo para abrir no navegador e conferir se é a música certa:"), &dialog));
+        pLayout->addWidget(new QLabel(tr("Clique em um vídeo para tocar no player do DJ App:"), &dialog));
         auto* pList = new QListWidget(&dialog);
         for (const QJsonValue& v : json.value(QStringLiteral("items")).toArray()) {
             const QJsonObject item = v.toObject();
@@ -461,16 +523,17 @@ void DlgSpotify::previewYoutube(const SpotifyTrack& track) {
         if (pList->count() == 0) {
             new QListWidgetItem(tr("Nenhum vídeo encontrado."), pList);
         }
-        connect(pList, &QListWidget::itemClicked, &dialog, [](QListWidgetItem* pItem) {
+        connect(pList, &QListWidget::itemClicked, &dialog, [this, &dialog](QListWidgetItem* pItem) {
             const QString url = pItem->data(Qt::UserRole).toString();
             if (!url.isEmpty()) {
-                QDesktopServices::openUrl(QUrl(url));
+                openPlayerWindow(QUrl(url));
+                dialog.accept();
             }
         });
         pLayout->addWidget(pList);
         auto* pButtons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
         auto* pSearch = pButtons->addButton(tr("Abrir busca no YouTube"), QDialogButtonBox::ActionRole);
-        connect(pSearch, &QPushButton::clicked, &dialog, [searchUrl]() { QDesktopServices::openUrl(searchUrl); });
+        connect(pSearch, &QPushButton::clicked, &dialog, [this, searchUrl]() { openPlayerWindow(searchUrl); });
         connect(pButtons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
         pLayout->addWidget(pButtons);
         dialog.exec();
