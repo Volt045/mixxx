@@ -38,3 +38,10 @@ A cada envio para a branch `djapp`, o GitHub compila e gera o instalador:
 2. Em Preferências → Interface, escolha a skin **LateNight** e o esquema de cores **DJ App**.
 3. Em Preferências → Controladoras, selecione a Mixtrack Pro e o mapeamento **Numark MixTrack Pro**.
 4. Em Preferências → Hardware de som, escolha a Mixtrack Pro como saída: o canal 1-2 é o Master e o 3-4 é o fone.
+
+## Padrões de uma instalação nova (sem configuração anterior)
+- Tema da skin LateNight: **DJ App**.
+- Samplers: kit `res/djapp/samplers` (12 sons originais) carregado nos samplers 1–12.
+- Efeitos: FX1 = Echo, Reverb, Filtro Moog · FX2 = Flanger, Phaser, Bitcrusher.
+- Spotify: Client ID do app "DJ App" já preenchido (só clicar em Conectar).
+- Controladora: escolher "Numark MixTrack Pro (DJ App)" em Preferências → Controladoras.

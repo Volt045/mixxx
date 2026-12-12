@@ -1,5 +1,9 @@
 #include "mixer/playermanager.h"
 
+#include <QDir>
+#include <QDomDocument>
+#include <QFile>
+#include <QFileInfo>
 #include <QRegularExpression>
 
 #include "audio/types.h"
@@ -393,7 +397,32 @@ void PlayerManager::addDeckInner() {
 }
 
 void PlayerManager::loadSamplers() {
-    m_pSamplerBank->loadSamplerBankFromPath(getDefaultSamplerPath(m_pConfig));
+    const QString bankPath = getDefaultSamplerPath(m_pConfig);
+    if (!QFileInfo::exists(bankPath)) {
+        // DJ App: na primeira execução carrega o kit de samplers que vem com o app
+        const QDir kitDir(m_pConfig->getResourcePath() + QStringLiteral("/djapp/samplers"));
+        const QStringList files = kitDir.entryList(
+                {QStringLiteral("*.wav")}, QDir::Files, QDir::Name);
+        if (!files.isEmpty()) {
+            QDomDocument doc(QStringLiteral("SamplerBank"));
+            QDomElement root = doc.createElement(QStringLiteral("samplerbank"));
+            doc.appendChild(root);
+            int i = 0;
+            for (const QString& file : files) {
+                QDomElement node = doc.createElement(QStringLiteral("sampler"));
+                node.setAttribute(QStringLiteral("group"),
+                        QStringLiteral("[Sampler%1]").arg(++i));
+                node.setAttribute(QStringLiteral("location"), kitDir.absoluteFilePath(file));
+                root.appendChild(node);
+            }
+            QFile out(bankPath);
+            if (out.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                out.write(doc.toString().toUtf8());
+                out.close();
+            }
+        }
+    }
+    m_pSamplerBank->loadSamplerBankFromPath(bankPath);
 }
 
 void PlayerManager::addSampler() {

@@ -201,6 +201,7 @@ bool EffectsManager::isAdoptMetaknobSettingEnabled() const {
 void EffectsManager::readEffectsXml() {
     QDir settingsPath(m_pConfig->getSettingsPath());
     QFile file(settingsPath.absoluteFilePath(kEffectsXmlFile));
+    const bool firstRun = !file.exists();
     QDomDocument doc;
 
     if (file.open(QIODevice::ReadOnly)) {
@@ -244,6 +245,30 @@ void EffectsManager::readEffectsXml() {
     }
 
     m_pVisibleEffectsList->readEffectsXml(doc, m_pBackendManager);
+
+    if (firstRun) {
+        // DJ App: unidades de efeito já montadas numa instalação nova
+        // FX1: Echo, Reverb, Filtro Moog · FX2: Flanger, Phaser, Bitcrusher
+        const QList<QStringList> defaults = {
+                {QStringLiteral("org.mixxx.effects.echo"),
+                        QStringLiteral("org.mixxx.effects.reverb"),
+                        QStringLiteral("org.mixxx.effects.moogladder4filter")},
+                {QStringLiteral("org.mixxx.effects.flanger"),
+                        QStringLiteral("org.mixxx.effects.phaser"),
+                        QStringLiteral("org.mixxx.effects.bitcrusher")},
+        };
+        for (int unit = 0; unit < defaults.size() && unit < m_standardEffectChains.size(); ++unit) {
+            const auto pChain = m_standardEffectChains.value(unit);
+            for (int slot = 0; slot < defaults.at(unit).size(); ++slot) {
+                const auto pManifest = m_pBackendManager->getManifest(
+                        defaults.at(unit).at(slot), EffectBackendType::BuiltIn);
+                const auto pSlot = pChain ? pChain->getEffectSlot(slot) : EffectSlotPointer();
+                if (pManifest && pSlot) {
+                    pSlot->loadEffectWithDefaults(pManifest);
+                }
+            }
+        }
+    }
 }
 
 void EffectsManager::readEffectsXmlSingleDeck(const QString& deckGroup) {

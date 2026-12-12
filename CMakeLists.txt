@@ -1928,6 +1928,14 @@ install(
     "${MIXXX_INSTALL_DATADIR}"
 )
 
+# DJ App: kit de samplers padrão (sons originais)
+install(
+  DIRECTORY
+    "${CMAKE_CURRENT_SOURCE_DIR}/res/djapp"
+  DESTINATION
+    "${MIXXX_INSTALL_DATADIR}"
+)
+
 # Translation files
 install(
   DIRECTORY

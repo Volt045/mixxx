@@ -25,6 +25,8 @@ const QString kScopes = QStringLiteral(
         "playlist-read-private playlist-read-collaborative "
         "user-read-playback-state user-modify-playback-state");
 constexpr quint16 kRedirectPort = 8888;
+// Client ID do app "DJ App" no painel do Spotify (PKCE: não é segredo)
+const QString kDefaultClientId = QStringLiteral("de721f644fc14acab6f21a22905a8b26");
 
 QString base64Url(const QByteArray& data) {
     return QString::fromLatin1(data.toBase64(
@@ -72,7 +74,8 @@ void SpotifyClient::setConfigValue(const QString& key, const QString& value) {
 }
 
 QString SpotifyClient::clientId() const {
-    return configValue(QStringLiteral("ClientId"));
+    const QString id = configValue(QStringLiteral("ClientId"));
+    return id.isEmpty() ? kDefaultClientId : id;
 }
 
 void SpotifyClient::setClientId(const QString& clientId) {

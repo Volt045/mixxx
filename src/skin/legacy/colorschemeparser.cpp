@@ -52,7 +52,12 @@ QDomNode ColorSchemeParser::findConfiguredColorSchemeNode(
     QDomNode schemeNode = schemesNode.firstChild();
     const QString selectedSchemeName = pConfig->getValueString(ConfigKey("[Config]", "Scheme"));
     if (selectedSchemeName.isEmpty()) {
-        // If no scheme selected, accept the first one in the file
+        // DJ App: sem tema escolhido, usa o "DJ App" se a skin tiver; senão o primeiro
+        for (QDomNode n = schemeNode; !n.isNull(); n = n.nextSibling()) {
+            if (XmlParse::selectNodeQString(n, "Name") == QStringLiteral("DJ App")) {
+                return n;
+            }
+        }
         return schemeNode;
     }
 
