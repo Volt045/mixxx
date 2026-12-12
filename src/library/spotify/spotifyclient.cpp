@@ -178,6 +178,19 @@ void SpotifyClient::slotNewConnection() {
         const QString code = query.queryItemValue(QStringLiteral("code"));
         const QString state = query.queryItemValue(QStringLiteral("state"));
 
+        // Resposta de uma aba de login antiga (state diferente): avisa e continua
+        // esperando a aba mais recente, sem desligar a escuta.
+        if (state != m_state) {
+            const QByteArray stale = htmlPage(tr("Esta aba é de um login antigo. "
+                                                 "Use a aba de login mais recente."))
+                                             .toUtf8();
+            pSocket->write("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
+                           "Connection: close\r\nContent-Length: " +
+                    QByteArray::number(stale.size()) + "\r\n\r\n" + stale);
+            pSocket->disconnectFromHost();
+            return;
+        }
+
         const QByteArray body = htmlPage(error.isEmpty() ? tr("Spotify conectado.")
                                                          : tr("Login cancelado."))
                                         .toUtf8();
@@ -189,7 +202,7 @@ void SpotifyClient::slotNewConnection() {
 
         if (!error.isEmpty()) {
             emit loginFinished(false, tr("Login recusado: %1").arg(error));
-        } else if (state != m_state || code.isEmpty()) {
+        } else if (code.isEmpty()) {
             emit loginFinished(false, tr("Retorno inválido do Spotify."));
         } else {
             exchangeCode(code);
